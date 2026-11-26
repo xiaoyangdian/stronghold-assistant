@@ -94,17 +94,34 @@ def read_round(lines):
     return next(iter(values)) if len(values) == 1 and 1 <= next(iter(values)) <= 99 else None
 
 
+def _content_span(mask, minimum):
+    """Longest contiguous run of True, tolerating a one-pixel gap."""
+    padded = np.concatenate(([False], mask, [False]))
+    edges = np.diff(padded.astype(np.int8))
+    starts, ends = np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)
+    if not starts.size:
+        return None
+    runs = []
+    for start, end in zip(starts, ends):
+        if runs and start - runs[-1][1] <= 1:
+            runs[-1] = (runs[-1][0], end)
+        else:
+            runs.append((start, end))
+    start, end = max(runs, key=lambda run: run[1] - run[0])
+    return (start, end) if end - start >= minimum else None
+
+
 def game_region(image):
-    """Strip solid letterboxing before mapping to canonical game coordinates."""
+    """Strip letterboxing and detached window chrome before coordinate mapping."""
     width, height = image.size
     thumb = np.asarray(image.resize((128, 72), Image.Resampling.NEAREST).convert('RGB'))
     dark = thumb.max(axis=2) < 15
-    good_x = np.where(dark.mean(axis=0) < .97)[0]
-    good_y = np.where(dark.mean(axis=1) < .97)[0]
-    if len(good_x) < 85 or len(good_y) < 45:
+    columns = _content_span(dark.mean(axis=0) < .97, 85)
+    rows = _content_span(dark.mean(axis=1) < .97, 45)
+    if columns is None or rows is None:
         return 0, 0, width, height
-    x1, x2 = good_x[0] * width // 128, (good_x[-1] + 1) * width // 128
-    y1, y2 = good_y[0] * height // 72, (good_y[-1] + 1) * height // 72
+    x1, x2 = columns[0] * width // 128, columns[1] * width // 128
+    y1, y2 = rows[0] * height // 72, rows[1] * height // 72
     return int(x1), int(y1), int(x2), int(y2)
 
 
@@ -359,6 +376,7 @@ class Recognizer:
             reading.hits = self.hits(self.ocr(frame, (90, 655, 1150, 710), 1.8), ("装备", "干员"))
         elif forced == "盟约选择" or info_panel or any(anchor in text for anchor in (
             "盟约选择", "选择盟约", "盟约随机", "禁用干员", "不可用干员", "盟约结果", "确认本局信息", "可选型核心盟约组",
+            "核心盟约", "附加盟约",
         )):
             reading.scene = "盟约选择"
             self.read_bans(frame, lines, reading, roi)

@@ -129,6 +129,8 @@ def window_score(title, process):
         return 100
     if re.search(r"mumuplayer|nemuplayer|hd-player|dnplayer|ldplayer|nox(?:vm)?|memu|androidemulator", exe):
         return 70
+    if re.search(r"phonecast|scrcpy|投屏|手机画面", name) or re.search(r"phonecast|scrcpy", exe):
+        return 80
     if re.match(r"mumu|bluestacks|雷电模拟器|夜神模拟器|逍遥模拟器", name):
         return 50
     return 0
@@ -227,13 +229,13 @@ def move_overlay(hwnd, rect):
     set_position(hwnd, HWND_TOPMOST, x1, y1, x2 - x1, y2 - y1, 0x10 | 0x40)
 
 
-def floating_style(toplevel, locked=False):
+def floating_style(toplevel, locked=False, capture=False):
     """Only the body is locked; the separate title bar always stays clickable."""
     hwnd = ancestor(toplevel.winfo_id(), 2)
     flags = get_style(hwnd, GWL_EXSTYLE) | 0x80000 | 0x80
     flags = flags | 0x20 | 0x08000000 if locked else flags & ~(0x20 | 0x08000000)
     set_style(hwnd, GWL_EXSTYLE, flags)
-    set_affinity(hwnd, 0x11)
+    set_affinity(hwnd, 0 if capture else 0x11)
     set_position(hwnd, HWND_TOPMOST, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x20)
     return hwnd
 

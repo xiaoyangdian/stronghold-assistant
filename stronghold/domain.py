@@ -281,6 +281,11 @@ class Season:
                     usable[0] if usable else None)
 
 
+def operator_tag(season, name):
+    tier = season.operators.get(name, {}).get("tier")
+    return f"{name}({tier}阶)" if tier else name
+
+
 def priority(guide):
     result = {}
     for stage in guide["stages"]:

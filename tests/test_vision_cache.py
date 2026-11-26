@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 from PIL import Image
 
 from stronghold.domain import Hit, Reading
@@ -43,6 +44,25 @@ class CacheTests(unittest.TestCase):
         self.assertFalse(recognizer.inspect(changed).reused)
         self.assertFalse(recognizer.inspect(changed, '盟约选择').reused)
         self.assertEqual(recognizer.calls,4)
+
+    def test_pact_headers_select_pact_scene_without_info_panel(self):
+        from stronghold.domain import Season
+        from stronghold.vision import Line, Recognizer
+        recognizer = Recognizer.__new__(Recognizer)
+        recognizer.season = Season()
+        recognizer.last_scene = '盟约选择'
+        recognizer.ban_continuation = False
+        recognizer.ocr_cache = {}
+        recognizer.portraits = SimpleNamespace(cards=lambda *a, **k: [],
+                                               team=lambda *a, **k: ([], []))
+        lines = [Line('核心盟约', (100, 100, 200, 120), .99)]
+        frame = self.frame.copy()
+        frame.paste((255, 255, 255), (0, 0, 120, 120))
+        with patch.object(recognizer, 'ocr', return_value=lines), \
+             patch.object(recognizer, 'read_bans') as bans:
+            reading = recognizer.read(frame)
+        self.assertEqual(reading.scene, '盟约选择')
+        bans.assert_called_once()
 
     def test_countdown_does_not_recompute_and_right_ban_column_is_tracked(self):
         recognizer = StubRecognizer()

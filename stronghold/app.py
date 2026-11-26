@@ -16,7 +16,7 @@ from PIL import Image, ImageTk
 from . import windows
 from . import VERSION
 from .updates_ui import UpdateController, complete_startup
-from .domain import MatchState, Reading, Season, alerts, key
+from .domain import MatchState, Reading, Season, alerts, key, operator_tag
 from .overlay import Overlay
 from .floating import FloatingAssistant
 from .cadence import ScanCadence
@@ -1088,9 +1088,9 @@ class Dashboard:
             for name in dict.fromkeys([*stage.get('core',[]), *stage.get('operators',[])]):
                 status = self.season.status(name,self.states,self.match.excluded,self.match.seen)
                 if status is not False:
-                    names.append(name+('?' if status is None else ''))
+                    names.append(operator_tag(self.season,name)+('?' if status is None else ''))
             text = stage.get('plan') or text
-            text += '\n优先关注  '+('、'.join(names[:6])+('…' if len(names)>6 else '') if names else '本阶段候选均受限，查看阵容详情')
+            text += '\n优先关注  '+('、'.join(names) if names else '本阶段候选均受限，查看阵容详情')
         return text
 
     def paint_overlay(self):

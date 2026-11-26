@@ -1,7 +1,7 @@
 from pathlib import Path
 import unittest
 
-from stronghold.domain import Hit, MatchState, Reading, Season, alerts
+from stronghold.domain import Hit, MatchState, Reading, Season, alerts, operator_tag
 
 
 class SeasonTests(unittest.TestCase):
@@ -79,6 +79,13 @@ class MatchStateTests(unittest.TestCase):
         match.observe(new)
         self.assertEqual(match.states, {"乌萨斯": True})
         self.assertEqual(match.seen, set())
+
+    def test_operator_tag_includes_tier(self):
+        season = Season()
+        name = next(iter(season.operators))
+        tier = season.operators[name]["tier"]
+        self.assertEqual(operator_tag(season, name), f"{name}({tier}阶)")
+        self.assertEqual(operator_tag(season, "未知干员"), "未知干员")
 
 
 if __name__ == "__main__":

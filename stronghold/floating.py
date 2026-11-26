@@ -6,7 +6,7 @@ from tkinter import ttk
 from PIL import Image, ImageTk
 
 from . import VERSION, windows
-from .domain import DATA, key
+from .domain import DATA, key, operator_tag
 from .floating_layout import Placement, HEADER, fit, follow, snap
 from .ui import BG, PANEL, ALT, LINE, FG, SECONDARY, TEAL, GOLD, RED, ScrollColumn
 
@@ -29,6 +29,7 @@ class FloatingAssistant:
         self.follow_game = tk.BooleanVar(master=app.root,value=self.placement.follow_game)
         self.auto_compact = tk.BooleanVar(master=app.root,value=self.placement.auto_compact)
         self.snap_edges = tk.BooleanVar(master=app.root,value=self.placement.snap_edges)
+        self.capture_visible = tk.BooleanVar(master=app.root,value=self.placement.capture_visible)
         self.header = tk.Toplevel(app.root, bg=BG)
         self.body = tk.Toplevel(app.root, bg=BG)
         self.header.title('卫戍助手 · 可拖动悬浮窗')
@@ -88,8 +89,8 @@ class FloatingAssistant:
         self.body.bind('<Configure>',self.wrap_labels,add='+')
         self.body.bind_all('<MouseWheel>',self.wheel,add='+')
         self.header.update_idletasks()
-        self.header_hwnd = windows.floating_style(self.header)
-        self.body_hwnd = windows.floating_style(self.body,self.placement.locked)
+        self.header_hwnd = windows.floating_style(self.header,capture=self.placement.capture_visible)
+        self.body_hwnd = windows.floating_style(self.body,self.placement.locked,self.placement.capture_visible)
 
     def title_button(self,text,command):
         button = tk.Button(self.title,text=text,command=command,bg=BG,fg=SECONDARY,
@@ -264,7 +265,8 @@ class FloatingAssistant:
         self.label(card,'拖动顶栏移动，右下角拖动缩放。\n穿透只锁内容区，顶栏始终能点。',SECONDARY,size=12).pack(fill='x',padx=10,pady=(0,8))
         self.button(card,'恢复默认位置与尺寸',self.reset_position).pack(anchor='w',padx=10,pady=(0,10))
         for text,var in (('跟随游戏窗口',self.follow_game),('切出游戏时收起内容',self.auto_compact),
-                         ('拖动后贴边吸附',self.snap_edges)):
+                         ('拖动后贴边吸附',self.snap_edges),
+                         ('允许悬浮窗被截图（可能进入游戏抓屏）',self.capture_visible)):
             ttk.Checkbutton(parent,text=text,variable=var,command=self.change_behavior).pack(anchor='w',pady=3)
         self.alpha = tk.DoubleVar(value=self.placement.opacity*100)
         self.label(card,'面板不透明度',size=12).pack(anchor='w',padx=10)
@@ -332,8 +334,8 @@ class FloatingAssistant:
             elif self.body.state() == 'withdrawn':
                 self.body.deiconify()
         self.header.update_idletasks()
-        windows.floating_style(self.header)
-        windows.floating_style(self.body,p.locked)
+        windows.floating_style(self.header,capture=p.capture_visible)
+        windows.floating_style(self.body,p.locked,p.capture_visible)
         windows.place_floating(self.header_hwnd,p.x,p.y,p.width,HEADER)
         windows.place_floating(self.body_hwnd,p.x,p.y+HEADER,p.width,p.height)
 
@@ -392,6 +394,7 @@ class FloatingAssistant:
         self.follow_game.set(self.placement.follow_game)
         self.auto_compact.set(self.placement.auto_compact)
         self.snap_edges.set(self.placement.snap_edges)
+        self.capture_visible.set(self.placement.capture_visible)
         self.apply_geometry()
         self.alpha.set(95)
         self.app.save()
@@ -400,7 +403,12 @@ class FloatingAssistant:
         self.placement.follow_game = self.follow_game.get()
         self.placement.auto_compact = self.auto_compact.get()
         self.placement.snap_edges = self.snap_edges.get()
+        self.placement.capture_visible = self.capture_visible.get()
+        if self.placement.capture_visible and self.placement.auto_compact:
+            self.placement.auto_compact = False
+            self.auto_compact.set(False)
         self.attachment = None
+        self.apply_geometry()
         self.track_client()
         self.app.save()
 
@@ -570,7 +578,7 @@ class FloatingAssistant:
         banned = app.season.banned(app.states,app.match.excluded,app.match.seen)
         self.ban_count.configure(text=f'BAN {len(banned)}' if app.states or app.match.excluded else 'BAN 待确认')
         advice = app.guide or app.strategy_advice
-        self.guide_name.configure(text=advice['name'] if advice else '先选一套想玩的阵容')
+        self.guide_name.configure(text=advice['name'] if advice else '点下方「选阵容」挑一套')
         self.plan.configure(text=app.plan_text(advice) if advice else '开局读出盟约后，在「攻略」页按本局卡池选阵容。')
         self.phase_info.configure(text=app.phase_caption.get())
         fit_info = app.fits.get(advice['id']) if advice else None
@@ -581,10 +589,8 @@ class FloatingAssistant:
                 if item['role'] == role:
                     available = app.season.status(item['operator'],app.states,app.match.excluded,app.match.seen)
                     if available is not False:
-                        names.append(item['operator']+('?' if available is None else ''))
-            limit = 4 if role == 'core' else 5
-            label.configure(text=title+'  '+('、'.join(names[:limit]) if names else '—')
-                            +(f'  +{len(names)-limit}' if len(names)>limit else ''))
+                        names.append(operator_tag(app.season,item['operator'])+('?' if available is None else ''))
+            label.configure(text=title+'  '+('、'.join(names) if names else '—'))
         alerts = sorted(app.callouts(),key=lambda pair:(0 if '当前阶段优先' in pair[1] else
                         1 if pair[1].startswith('核心') else 2 if pair[0].kind=='装备' else 3))
         state = tuple((h.kind,h.name,note) for h,note in alerts[:6])

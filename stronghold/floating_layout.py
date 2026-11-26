@@ -16,6 +16,7 @@ class Placement:
     follow_game: bool = True
     auto_compact: bool = True
     snap_edges: bool = True
+    capture_visible: bool = False
 
     @classmethod
     def load(cls, values):
@@ -26,7 +27,7 @@ class Placement:
             value = values.get(name)
             if type(value) is int and -50000 <= value <= 50000:
                 setattr(result, name, value)
-        for name in ("collapsed", "locked", "follow_game", "auto_compact", "snap_edges"):
+        for name in ("collapsed", "locked", "follow_game", "auto_compact", "snap_edges", "capture_visible"):
             if type(values.get(name)) is bool:
                 setattr(result, name, values[name])
         opacity = values.get("opacity")

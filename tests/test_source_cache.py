@@ -61,6 +61,17 @@ class SourceCacheTests(unittest.TestCase):
             r.inspect(image,forced='盟约选择',roi=[350,85,900,600])
             self.assertEqual(normalize.call_count,5)
 
+    def test_detached_window_chrome_and_black_band_are_stripped(self):
+        image=Image.new('RGB',(1280,720),(0,0,0))
+        image.paste((255,255,255),(0,0,1280,20))
+        image.paste((40,50,60),(0,60,1280,700))
+        self.assertEqual(vision.game_region(image),(0,60,1280,700))
+
+    def test_cast_window_is_auto_bindable(self):
+        from stronghold import windows
+        self.assertEqual(windows.window_score('手机画面','phoneCast.exe'),80)
+        self.assertEqual(windows.window_score('明日方舟','Arknights.exe'),100)
+
     def test_letterbox_and_ignored_board_changes_keep_correct_coordinates(self):
         image=Image.new('RGB',(1440,900),(40,50,60))
         region=(40,30,1320,750)
